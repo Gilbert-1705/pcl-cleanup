@@ -119,8 +119,10 @@ func mayDelete(ctx context.Context, access checker, person string, rule Rule) er
 // adopt merges the rules a person saves with the rules kept so far. A rule
 // that is unchanged keeps its author and is not checked again. A new or
 // changed rule has to pass the operator's lists and the person's rights, and
-// gets the person as its author. A kept rule that is missing from the saved
-// list is removed only if the person may delete where it points.
+// gets the person as its author; a changed rule also needs the person's
+// rights where it pointed before, so nobody moves or alters a rule they could
+// not have saved. A kept rule that is missing from the saved list is removed
+// only if the person may delete where it points.
 func adopt(ctx context.Context, access checker, settings Settings, person string, kept, saved []Rule) ([]Rule, error) {
 	before := map[string]Rule{}
 	for _, rule := range kept {
@@ -130,11 +132,18 @@ func adopt(ctx context.Context, access checker, settings Settings, person string
 	out := make([]Rule, len(saved))
 
 	for i, rule := range saved {
-		if old, ok := before[rule.ID]; ok && sameRule(old, rule) {
+		old, existed := before[rule.ID]
+		if existed && sameRule(old, rule) {
 			rule.SavedBy = old.SavedBy
 			out[i] = rule
 
 			continue
+		}
+
+		if existed {
+			if err := mayDelete(ctx, access, person, old); err != nil {
+				return nil, fmt.Errorf("changing %s: %w", old.Name, err)
+			}
 		}
 
 		if err := settings.placeAllowed(rule); err != nil {

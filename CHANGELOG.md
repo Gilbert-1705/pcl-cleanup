@@ -5,6 +5,16 @@ first. `version:` in `module.yaml` is the newest heading below. The names
 below are the setting keys and routes as they appear in `module.yaml` and
 `openapi.json`.
 
+## 0.5.1 - 2026-11-28
+
+0.5.0 was submitted to the Plugin Marketplace and not published; 0.5.1 replaces it.
+
+### Security
+
+- `POST /runs` records a run only for a person who may delete where the rule points (403 otherwise, 500 when the rules cannot be read).
+- `POST /auto/run` runs only the printer rules whose printer the caller may operate, and answers the runs as the overview shows them to the caller: without files and printer for a printer the caller may not observe. A request without a person is refused (403).
+- Changing a rule in `PUT /rules` needs the person's right where the rule pointed before as well as where it points now.
+
 ## 0.5.0 - 2026-11-26
 
 ### Removed
