@@ -4,7 +4,7 @@
 
 An extension for [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), the self-hosted Prusa Connect server. Prusa Connect Local never deletes anything on its own: the camera keeps writing snapshots, a timelapse extension writes one folder per print, and other extensions may store pictures too. This extension deletes such files by rules per folder. Before anything is deleted, it shows what would go, how the storage is used, and what was deleted last.
 
-Status: 0.5.0, built and tested against Prusa Connect Local **v0.1.0-beta.2**; the Go tests also pass against v0.1.0-beta.1. The page is English with a German translation; Prusa Connect Local shows the one that matches the reader's language. Plans for later versions are in [ROADMAP.md](ROADMAP.md).
+Status: 0.5.1, built and tested against Prusa Connect Local **v0.1.0-beta.2**; the Go tests also pass against v0.1.0-beta.1. The page is English with a German translation; Prusa Connect Local shows the one that matches the reader's language. Plans for later versions are in [ROADMAP.md](ROADMAP.md).
 
 ## What it does
 
@@ -110,7 +110,7 @@ Prusa Connect Local guards the module's routes: reading (`GET`) needs `view_reso
 1. **The operator's lists.** Rules may only point at the storages in `allowed_storages` and the printers in `allowed_devices`. Only someone who may configure the extension changes them.
 2. **The author's own rights.** When someone saves a new or changed rule, the module asks the server whether that person may delete there (`write_storage` for storages, `operate` on the printer) and refuses the rule otherwise. The rule remembers who saved it. Before every automatic printer run the module asks again for that person, and skips the rule if they may no longer operate the printer or the server cannot answer. The page shows why a rule was skipped.
 
-Two rules may not share a name. Removing a rule takes the same right as changing it, so nobody removes a rule they could not have saved. A save names the list it was made on (`If-Match` with the `rules_version` of the overview); when somebody else saved in between, it is refused and the page loads the new list.
+Two rules may not share a name. Changing a rule takes the right where it points now and where it pointed before, and removing a rule the right where it points, so nobody alters or removes a rule they could not have saved. Only a person who may delete where a rule points records a cleanup of it in the history, and “run now” for the automatic printer run runs only the printer rules of printers the person may operate. A save names the list it was made on (`If-Match` with the `rules_version` of the overview); when somebody else saved in between, it is refused and the page loads the new list.
 
 **Who sees what.** Anyone who may open the extension sees the storage rules, the usage and the history of cleanups by hand. What comes from a printer or names one is shown only to a person who may observe that printer: the printer rule itself, the files an automatic run deleted there and why a run left it out. Others see the rule by its name only, marked “no access”, and can still save the other rules. Who saved a rule is shown only to a person who may delete where it points, and who cleaned up by hand only to that person and to a person who may delete there; others read “by hand”. When the server cannot answer, nothing of it is shown.
 
@@ -128,7 +128,7 @@ Through the Prusa Plugin Marketplace once it is listed there, or from a release:
 ```sh
 make core
 make release
-prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.0 -from release/cleanup -approve
+prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.1 -from release/cleanup -approve
 ```
 
 Prusa Connect Local recognises an update only by its version, so every change raises it in `module.yaml`, `main.go` (`release`), `openapi.json` and `ui/package.json`. Restart the server once after an update, because it loads the browser part only at start.

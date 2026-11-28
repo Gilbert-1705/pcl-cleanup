@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "cleanup",
-    "version": "0.5.0",
+    "version": "0.5.1",
     "description": "The routes of the cleanup module. Every path is relative to the mount the host assigns."
   },
   "paths": {
@@ -10,7 +10,7 @@
       "put": {
         "operationId": "write-rules",
         "summary": "Replace the rules",
-        "description": "Checks and keeps the whole list of rules, made on the list GET /overview named: send its rules_version in If-Match. A storage rule names a folder below the root of a storage in allowed_storages; a folder rule takes no pattern. A printer rule names a printer in allowed_devices, a folder on its storage and a pattern for print files. Every new or changed rule, and every rule left out of the list, is checked against the signed-in person's own rights (write_storage on storages, operate on the printer); a new or changed rule remembers that person, an unchanged rule keeps its author. A rule sent back as hidden keeps the stored rule unchanged. Refused with 428 without If-Match, 412 when the rules changed since they were read, 415 for a body that is not application/json, 403 when the person may not delete there and 422 for a rule that is not usable (two rules may not share a name) or is outside the operator's lists. The host takes operate_resource on the module's instance before this is called.",
+        "description": "Checks and keeps the whole list of rules, made on the list GET /overview named: send its rules_version in If-Match. A storage rule names a folder below the root of a storage in allowed_storages; a folder rule takes no pattern. A printer rule names a printer in allowed_devices, a folder on its storage and a pattern for print files. Every new or changed rule (a changed one where it pointed before as well), and every rule left out of the list, is checked against the signed-in person's own rights (write_storage on storages, operate on the printer); a new or changed rule remembers that person, an unchanged rule keeps its author. A rule sent back as hidden keeps the stored rule unchanged. Refused with 428 without If-Match, 412 when the rules changed since they were read, 415 for a body that is not application/json, 403 when the person may not delete there and 422 for a rule that is not usable (two rules may not share a name) or is outside the operator's lists. The host takes operate_resource on the module's instance before this is called.",
         "responses": {
           "200": {
             "description": "The answer.",
@@ -174,7 +174,7 @@
       "post": {
         "operationId": "record-run",
         "summary": "Record a cleanup the page did",
-        "description": "The page deletes with the signed-in person's rights and reports the result here, so the history lists it. Refused with 422 for a rule that does not exist, negative counts or a rule name longer than 80. The host takes operate_resource on the module's instance before this is called. Takes a body of type application/json only.",
+        "description": "The page deletes with the signed-in person's rights and reports the result here, so the history lists it. Refused with 403 unless the signed-in person may delete where the rule points, with 422 for a rule that does not exist, negative counts or a rule name longer than 80. The host takes operate_resource on the module's instance before this is called. Takes a body of type application/json only.",
         "responses": {
           "201": {
             "description": "The answer.",
@@ -189,6 +189,9 @@
           },
           "415": {
             "description": "The body is not application/json."
+          },
+          "403": {
+            "description": "The person may not delete where the rule points."
           }
         },
         "requestBody": {
@@ -210,7 +213,7 @@
       "post": {
         "operationId": "run-now",
         "summary": "Run the active printer rules now",
-        "description": "Runs the active printer rules as the schedule does, as the module itself, each rule only while the person who saved it may still operate that printer. Storage rules never run here: the page runs them with the person's own rights. Refused with 409 unless printer_auto and auto_interval are set. The host takes operate_resource on the module's instance before this is called. Takes a body of type application/json only.",
+        "description": "Runs the active printer rules whose printer the signed-in person may operate, as the schedule does, as the module itself, each rule only while the person who saved it may still operate that printer. The answer shows each run as the overview would: without files and printer for a printer the person may not observe. Storage rules never run here: the page runs them with the person's own rights. Refused with 409 unless printer_auto and auto_interval are set. The host takes operate_resource on the module's instance before this is called. Takes a body of type application/json only.",
         "responses": {
           "200": {
             "description": "The answer.",
@@ -225,6 +228,9 @@
           },
           "415": {
             "description": "The body is not application/json."
+          },
+          "403": {
+            "description": "No person is signed in."
           }
         },
         "requestBody": {
