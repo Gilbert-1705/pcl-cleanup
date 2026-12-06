@@ -4,7 +4,7 @@
 
 Eine Erweiterung für [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), den selbst betriebenen Prusa-Connect-Server. Prusa Connect Local löscht von sich aus nichts: Die Kamera schreibt laufend Snapshots, eine Zeitraffer-Erweiterung legt je Druck einen Ordner an, und andere Erweiterungen speichern ebenfalls Bilder. Diese Erweiterung löscht solche Dateien nach Regeln je Ordner. Bevor etwas gelöscht wird, zeigt sie, was weg würde, wie der Speicher belegt ist und was zuletzt gelöscht wurde.
 
-Stand: 0.5.0, gebaut und getestet gegen Prusa Connect Local **v0.1.0-beta.2**; die Go-Tests laufen auch gegen v0.1.0-beta.1. Die Seite ist englisch mit deutscher Übersetzung; Prusa Connect Local zeigt die Sprache der lesenden Person. Pläne für spätere Versionen stehen in [ROADMAP.md](ROADMAP.md).
+Stand: 0.5.1, gebaut und getestet gegen Prusa Connect Local **v0.1.0-beta.2**; die Go-Tests laufen auch gegen v0.1.0-beta.1. Die Seite ist englisch mit deutscher Übersetzung; Prusa Connect Local zeigt die Sprache der lesenden Person. Pläne für spätere Versionen stehen in [ROADMAP.md](ROADMAP.md).
 
 ## Was sie macht
 
@@ -110,7 +110,7 @@ Prusa Connect Local schützt die Routen des Moduls: Lesen (`GET`) braucht `view_
 1. **Die Listen der Administration.** Regeln dürfen nur auf die Speicher in `allowed_storages` und die Drucker in `allowed_devices` zeigen. Ändern kann sie nur, wer die Erweiterung konfigurieren darf.
 2. **Die eigenen Rechte der Person.** Speichert jemand eine neue oder geänderte Regel, fragt das Modul den Server, ob diese Person dort löschen darf (`write_storage` bei Speichern, `operate` am Drucker), und lehnt die Regel sonst ab. Die Regel merkt sich, wer sie gespeichert hat. Vor jedem automatischen Drucker-Lauf fragt das Modul für diese Person erneut und lässt die Regel aus, wenn sie den Drucker nicht mehr bedienen darf oder der Server nicht antwortet. Die Seite zeigt, warum eine Regel ausgelassen wurde.
 
-Zwei Regeln dürfen nicht gleich heißen. Eine Regel zu entfernen braucht dasselbe Recht, wie sie zu ändern; niemand entfernt also eine Regel, die er nicht hätte speichern können. Beim Speichern nennt die Seite die Liste, auf der sie aufbaut (`If-Match` mit der `rules_version` der Übersicht); hat inzwischen jemand anderes gespeichert, wird abgelehnt und die Seite lädt die neue Liste.
+Zwei Regeln dürfen nicht gleich heißen. Eine Regel zu ändern braucht das Recht dort, wohin sie jetzt zeigt, und dort, wohin sie vorher zeigte; sie zu entfernen das Recht dort, wohin sie zeigt. Niemand ändert oder entfernt also eine Regel, die er nicht hätte speichern können. Einen Lauf einer Regel in den Verlauf schreibt nur, wer dort löschen darf, und „jetzt ausführen“ beim automatischen Drucker-Lauf führt nur die Drucker-Regeln der Drucker aus, die die Person bedienen darf. Beim Speichern nennt die Seite die Liste, auf der sie aufbaut (`If-Match` mit der `rules_version` der Übersicht); hat inzwischen jemand anderes gespeichert, wird abgelehnt und die Seite lädt die neue Liste.
 
 **Wer was sieht.** Wer die Erweiterung öffnen darf, sieht die Speicher-Regeln, die Belegung und den Verlauf des Aufräumens von Hand. Was von einem Drucker kommt oder ihn nennt, sieht nur, wer diesen Drucker sehen darf (`observe`): die Drucker-Regel selbst, die Dateien, die ein automatischer Lauf dort gelöscht hat, und warum ein Lauf sie ausgelassen hat. Alle anderen sehen die Regel nur mit Namen, markiert als „kein Zugriff“, und können die übrigen Regeln trotzdem speichern. Wer eine Regel gespeichert hat, sieht nur, wer dort löschen darf; wer von Hand aufgeräumt hat, sieht nur diese Person selbst und wer dort löschen darf, alle anderen lesen „von Hand“. Antwortet der Server nicht, wird davon nichts gezeigt.
 
@@ -128,7 +128,7 @@ Grenzen, die man kennen sollte:
 ```sh
 make core
 make release
-prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.0 -from release/cleanup -approve
+prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.1 -from release/cleanup -approve
 ```
 
 Prusa Connect Local erkennt ein Update nur an der Version; jede Änderung hebt sie deshalb in `module.yaml`, `main.go` (`release`), `openapi.json` und `ui/package.json`. Nach einem Update den Server einmal neu starten, weil er den Browser-Teil nur beim Start lädt.

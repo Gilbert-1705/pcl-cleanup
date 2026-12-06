@@ -44,7 +44,7 @@ import (
 
 const (
 	name    = "cleanup"
-	release = extension.Version("0.5.0")
+	release = extension.Version("0.5.1")
 )
 
 //go:embed openapi.json
@@ -202,6 +202,13 @@ func (m *module) schedule(ctx context.Context) {
 }
 
 func (m *module) runAll(ctx context.Context, by string) []RunRecord {
+	return m.runRules(ctx, by, "")
+}
+
+// runRules runs the active printer rules. With a caller (POST /auto/run) it
+// runs only the rules whose printer the caller may operate, and leaves why
+// the other rules were skipped as the schedule last found it.
+func (m *module) runRules(ctx context.Context, by, caller string) []RunRecord {
 	m.mu.Lock()
 	if m.running {
 		m.mu.Unlock()
@@ -237,6 +244,11 @@ func (m *module) runAll(ctx context.Context, by string) []RunRecord {
 			continue
 		}
 
+		// Asked by a person: only the printers that person may operate.
+		if caller != "" && mayDelete(ctx, m.access, caller, rule) != nil {
+			continue
+		}
+
 		if err := mayRunAutomatically(ctx, m.access, m.settings, rule); err != nil {
 			skipped[rule.ID] = err.Error()
 			fmt.Fprintf(os.Stderr, "%s: %s: skipped: %v\n", name, rule.Name, err)
@@ -262,7 +274,18 @@ func (m *module) runAll(ctx context.Context, by string) []RunRecord {
 	}
 
 	m.mu.Lock()
-	m.skipped = skipped
+	if caller == "" {
+		m.skipped = skipped
+	} else {
+		// Only the rules this caller could run were looked at.
+		for _, rule := range rules {
+			if why, ok := skipped[rule.ID]; ok {
+				m.skipped[rule.ID] = why
+			} else if rule.printer() && mayDelete(ctx, m.access, caller, rule) == nil {
+				delete(m.skipped, rule.ID)
+			}
+		}
+	}
 	m.mu.Unlock()
 
 	m.forgetUsage()
@@ -566,14 +589,35 @@ func (m *module) routes() http.Handler {
 			return
 		}
 
-		if rules, err := m.rules.load(); err == nil && !slices.ContainsFunc(rules, func(rule Rule) bool { return rule.Name == record.Rule }) {
+		rules, err := m.rules.load()
+		if err != nil {
+			refuse(w, http.StatusInternalServerError, err)
+
+			return
+		}
+
+		at := slices.IndexFunc(rules, func(rule Rule) bool { return rule.Name == record.Rule })
+		if at < 0 {
 			refuse(w, http.StatusUnprocessableEntity, fmt.Errorf("there is no rule named %q", record.Rule))
 
 			return
 		}
 
+		// Only who may delete where the rule points records a run of it.
+		person := routesapi.PrincipalOf(r)
+		if err = mayDelete(r.Context(), m.access, person, rules[at]); err != nil {
+			status := http.StatusForbidden
+			if !errors.Is(err, errForbidden) && !errors.Is(err, errNobody) {
+				status = http.StatusBadGateway
+			}
+
+			refuse(w, status, fmt.Errorf("%s: %w", rules[at].Name, err))
+
+			return
+		}
+
 		record.At = time.Now()
-		record.By = byHand + routesapi.PrincipalOf(r)
+		record.By = byHand + person
 		m.history.add(record)
 		m.forgetUsage()
 
@@ -593,7 +637,29 @@ func (m *module) routes() http.Handler {
 			return
 		}
 
-		answer(w, http.StatusOK, map[string]any{"runs": m.runAll(r.Context(), byRequest)})
+		person := routesapi.PrincipalOf(r)
+		if strings.TrimSpace(person) == "" {
+			refuse(w, http.StatusForbidden, errNobody)
+
+			return
+		}
+
+		// Only the caller's printers run, and the answer shows what the
+		// caller may see of them, as the overview does (visibility.go).
+		rules, _ := m.rules.load()
+		byName := map[string]*Rule{}
+		for i := range rules {
+			byName[rules[i].Name] = &rules[i]
+		}
+
+		view := newViewer(r.Context(), m.access, person)
+		runs := []RunRecord{}
+
+		for _, record := range m.runRules(r.Context(), byRequest, person) {
+			runs = append(runs, view.run(record, byName[record.Rule]))
+		}
+
+		answer(w, http.StatusOK, map[string]any{"runs": runs})
 	})
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {

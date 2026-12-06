@@ -173,7 +173,7 @@ func TestTheOperatorsListIsTheOuterLimit(t *testing.T) {
 }
 
 func TestTheHistoryOnlyTakesRunsOfExistingRules(t *testing.T) {
-	access := &fakeAccess{}
+	access := &fakeAccess{allow: map[string]bool{"user:anna write_storage resource_kind/storage": true}}
 	_, h := newModule(t, Settings{AutoInterval: "0s", AllowedStorages: []string{"local"}}, access)
 
 	for body, want := range map[string]int{

@@ -569,3 +569,111 @@ func TestARuleOfTheSameNameDoesNotTellWhoRanAnother(t *testing.T) {
 		t.Fatalf("anna does not see her own run: %q", by)
 	}
 }
+
+// Marketplace review of 0.5.0, point 1: POST /runs records a run only for a
+// person who may delete where the rule points.
+func TestOnlyWhoMayDeleteThereRecordsARun(t *testing.T) {
+	access := &fakeAccess{allow: map[string]bool{"user:anna write_storage resource_kind/storage": true}}
+	_, h := newModule(t, checked(t, Settings{AutoInterval: "0s", AllowedStorages: []string{"local"}}), access)
+
+	body := `{"rule":"Camera snapshots","units":1,"files":1,"freed":1}`
+
+	for _, person := range []string{"user:gast", ""} {
+		if rec := call(t, h, person, "POST", "/runs", body); rec.Code != http.StatusForbidden {
+			t.Errorf("%q recorded a run: %d %s", person, rec.Code, rec.Body)
+		}
+	}
+
+	if history := overviewFor(t, h, "user:anna").History; len(history) != 0 {
+		t.Fatalf("refused runs are in the history: %+v", history)
+	}
+
+	if rec := call(t, h, "user:anna", "POST", "/runs", body); rec.Code != http.StatusCreated {
+		t.Fatalf("anna could not record her run: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// Marketplace review of 0.5.0, point 2: POST /auto/run runs only the rules
+// whose printer the caller may operate, and answers what the caller may see.
+func TestTheRunOnRequestOnlyRunsTheCallersPrinters(t *testing.T) {
+	m, printers, access := autoPrinter(t, func(s *Settings) { s.AutoInterval = "1h"; s.PrinterAutoDryRun = ptr(false) })
+	h := m.routes()
+
+	rec := call(t, h, "user:gast", "POST", "/auto/run", "{}")
+	if rec.Code != http.StatusOK || len(printers.deleted) != 0 || strings.Contains(rec.Body.String(), "bgcode") {
+		t.Fatalf("gast ran anna's printer rule: %d %s, deleted %v", rec.Code, rec.Body, printers.deleted)
+	}
+
+	if rec = call(t, h, "", "POST", "/auto/run", "{}"); rec.Code != http.StatusForbidden || len(printers.deleted) != 0 {
+		t.Fatalf("nobody ran the printer rule: %d %s", rec.Code, rec.Body)
+	}
+
+	// bob may operate the printer but not observe it: the rule runs, the
+	// answer names no files.
+	access.mu.Lock()
+	access.allow["user:bob operate device/dev-1"] = true
+	access.mu.Unlock()
+
+	rec = call(t, h, "user:bob", "POST", "/auto/run", "{}")
+
+	var answer struct {
+		Runs []RunRecord `json:"runs"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("bob: %d %s", rec.Code, rec.Body)
+	}
+
+	if len(answer.Runs) != 1 || len(answer.Runs[0].Deleted) != 0 || answer.Runs[0].Device != "" {
+		t.Fatalf("bob's answer: %+v", answer.Runs)
+	}
+
+	if len(printers.deleted) == 0 {
+		t.Fatal("bob's request ran nothing")
+	}
+
+	// anna may also observe it and sees the files.
+	if runs := overviewFor(t, h, "user:anna").History; len(runs) == 0 || len(runs[0].Deleted) == 0 {
+		t.Fatalf("anna does not see the run's files: %+v", runs)
+	}
+}
+
+// Marketplace review of 0.5.0, point 3: changing a rule needs the right where
+// it points now and where it pointed before.
+func TestChangingARuleNeedsTheRightWhereItPointedBefore(t *testing.T) {
+	access := &fakeAccess{allow: map[string]bool{
+		"user:anna write_storage resource_kind/storage": true,
+		"user:anna operate device/dev-1":                true,
+		"user:anna observe device/dev-1":                true,
+		"user:bob write_storage resource_kind/storage":  true,
+		"user:bob observe device/dev-1":                 true,
+	}}
+	_, h := newModule(t, checked(t, Settings{AutoInterval: "0s", AllowedStorages: []string{"local"}, AllowedDevices: []string{"dev-1"}}), access)
+
+	rule := printerRule()
+	body, _ := json.Marshal(append(defaultRules(), rule))
+	if rec := call(t, h, "user:anna", "PUT", "/rules", string(body)); rec.Code != http.StatusOK {
+		t.Fatalf("anna could not save her printer rule: %d %s", rec.Code, rec.Body)
+	}
+
+	// bob turns anna's printer rule into a storage rule he may change.
+	moved := Rule{
+		ID: rule.ID, Name: rule.Name, Enabled: false, Target: "storage", Storage: "local",
+		Path: "camera", Mode: "files", Pattern: "*.jpg", KeepDays: 14,
+	}
+	body, _ = json.Marshal(append(defaultRules(), moved))
+
+	if rec := call(t, h, "user:bob", "PUT", "/rules", string(body)); rec.Code != http.StatusForbidden {
+		t.Fatalf("bob moved anna's printer rule: %d %s", rec.Code, rec.Body)
+	}
+
+	for _, kept := range overviewFor(t, h, "user:anna").Rules {
+		if kept.ID == rule.ID && !kept.printer() {
+			t.Fatalf("the printer rule changed: %+v", kept)
+		}
+	}
+
+	// anna may, she may delete in both places.
+	if rec := call(t, h, "user:anna", "PUT", "/rules", string(body)); rec.Code != http.StatusOK {
+		t.Fatalf("anna could not move her own rule: %d %s", rec.Code, rec.Body)
+	}
+}
