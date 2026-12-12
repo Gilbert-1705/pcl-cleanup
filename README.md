@@ -4,7 +4,7 @@
 
 An extension for [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), the self-hosted Prusa Connect server. Prusa Connect Local never deletes anything on its own: the camera keeps writing snapshots, a timelapse extension writes one folder per print, and other extensions may store pictures too. This extension deletes such files by rules per folder. Before anything is deleted, it shows what would go, how the storage is used, and what was deleted last.
 
-Status: 0.5.1, built and tested against Prusa Connect Local **v0.1.0-beta.2**; the Go tests also pass against v0.1.0-beta.1. The page is English with a German translation; Prusa Connect Local shows the one that matches the reader's language. Plans for later versions are in [ROADMAP.md](ROADMAP.md).
+Status: 0.5.2, the first stable release, built and tested against Prusa Connect Local **v0.1.0-beta.3** and needing at least that version. The page is English with a German translation; Prusa Connect Local shows the one that matches the reader's language. Plans for later versions are in [ROADMAP.md](ROADMAP.md).
 
 ## What it does
 
@@ -118,17 +118,17 @@ A rule that nobody has saved yet, such as a default rule, has no author. It work
 
 Limits to be aware of:
 
-- Up to Prusa Connect Local v0.1.0-beta.2, `write_storage` is granted on all storages together, not per storage. `allowed_storages` is what narrows it to single storages.
+- Up to Prusa Connect Local v0.1.0-beta.3, `write_storage` is granted on all storages together, not per storage. `allowed_storages` is what narrows it to single storages.
 - Reading on the page (preview, usage, folders) happens with the signed-in person's rights. The automatic printer run reads storages with the module's own `read_storage`, and printers only with the operator role the operator granted it (see above).
 
 ## Installation
 
-Through the Prusa Plugin Marketplace once it is listed there, or from a release:
+From the Prusa Plugin Marketplace under **Settings → Extensions** (it is a community extension: switch on **Show community extensions** under **Marketplace settings** there), or from a release. Since Prusa Connect Local v0.1.0-beta.3, installing and updating an extension takes the admin role of the organization.
 
 ```sh
 make core
 make release
-prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.1 -from release/cleanup -approve
+prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.2 -from release/cleanup -approve
 ```
 
 Prusa Connect Local recognises an update only by its version, so every change raises it in `module.yaml`, `main.go` (`release`), `openapi.json` and `ui/package.json`. Restart the server once after an update, because it loads the browser part only at start.
@@ -140,7 +140,7 @@ Prusa Connect Local recognises an update only by its version, so every change ra
 ## Building
 
 ```sh
-make core      # fetch Prusa Connect Local v0.1.0-beta.2 into .core, check its commit, build its libraries
+make core      # fetch Prusa Connect Local v0.1.0-beta.3 into .core, check its commit, build its libraries
 make test      # Go tests and svelte-check
 make release   # release/cleanup/ and release/cleanup-<version>.tar.gz
 ```

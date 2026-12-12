@@ -44,7 +44,7 @@ import (
 
 const (
 	name    = "cleanup"
-	release = extension.Version("0.5.1")
+	release = extension.Version("0.5.2")
 )
 
 //go:embed openapi.json
@@ -614,6 +614,13 @@ func (m *module) routes() http.Handler {
 			refuse(w, status, fmt.Errorf("%s: %w", rules[at].Name, err))
 
 			return
+		}
+
+		// A run on a printer names that printer, so its error, which may name
+		// the printer or files on it, shows only to who may see the printer
+		// (visibility.go). The module writes it, not the page.
+		if rules[at].printer() {
+			record.Device = rules[at].Device
 		}
 
 		record.At = time.Now()

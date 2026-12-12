@@ -19,7 +19,9 @@ import (
 //     it is stored (see keepHidden).
 //   - A run on a printer the person may not observe, and a run that names
 //     files but no printer (written before 0.5.0), comes without the file
-//     names and without the error, which may name the printer.
+//     names and without the error, which may name the printer. A run by hand
+//     of a printer rule written before 0.5.2 names no printer; it counts as
+//     a run on the printer its rule points to.
 //   - Why the last automatic run left a printer rule out is shown only with
 //     the rule.
 //   - saved_by comes only to a person who may delete where the rule points.
@@ -125,11 +127,16 @@ func (v *viewer) rule(rule Rule) Rule {
 func (v *viewer) run(record RunRecord, rule *Rule) RunRecord {
 	record.By = v.who(record.By, rule)
 
-	if len(record.Deleted) == 0 && record.Device == "" {
+	device := record.Device
+	if device == "" && len(record.Deleted) == 0 && rule != nil && rule.printer() {
+		device = rule.Device
+	}
+
+	if len(record.Deleted) == 0 && device == "" {
 		return record
 	}
 
-	if record.Device != "" && v.observes(record.Device) {
+	if device != "" && v.observes(device) {
 		return record
 	}
 

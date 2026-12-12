@@ -6,14 +6,14 @@
 # the texts in this file are English.
 #
 # Install (see README.md):
-#   prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.1 -from <release> -approve
+#   prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.2 -from <release> -approve
 
 name: cleanup
 title: Cleanup
 summary: Deletes old camera snapshots, timelapses and images of other extensions by per-folder rules, and optionally old print files on a printer's USB drive. Shows first what would go and how storage is used, then deletes with your own rights.
 codeowner: Gilbert-1705
 kind: sink
-version: 0.5.1
+version: 0.5.2
 license: MIT
 contract_major: 1
 openapi: openapi.json
@@ -26,7 +26,7 @@ platforms:
 # The Prusa Connect versions this release runs on (the first that reads
 # license), then the capabilities the process calls.
 require:
-  core: ">=0.1.0-beta.1"
+  core: ">=0.1.0-beta.3"
   core-storage.list: "*"
   core-access.check: "*"
   core-device.get: "*"

@@ -677,3 +677,48 @@ func TestChangingARuleNeedsTheRightWhereItPointedBefore(t *testing.T) {
 		t.Fatalf("anna could not move her own rule: %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestTheErrorOfARunByHandOnAPrinterShowsOnlyToWhoMaySeeThePrinter(t *testing.T) {
+	m, h, _ := printerHistory(t)
+
+	failed := "Core One: usb/teil-1.bgcode is in use"
+
+	body, _ := json.Marshal(RunRecord{Rule: "USB", Error: failed})
+	rec := call(t, h, "user:anna", "POST", "/runs", string(body))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("anna could not record her run: %d %s", rec.Code, rec.Body)
+	}
+
+	var recorded RunRecord
+	if err := json.Unmarshal(rec.Body.Bytes(), &recorded); err != nil || recorded.Device != "dev-1" {
+		t.Fatalf("the run by hand names printer %q (%v)", recorded.Device, err)
+	}
+
+	// A run by hand written before 0.5.2 names no printer.
+	m.history.add(RunRecord{At: now, By: byHand + "user:anna", Rule: "USB", Error: failed})
+
+	errorsOf := func(person string) []string {
+		t.Helper()
+
+		var texts []string
+		for _, run := range overviewFor(t, h, person).History {
+			if run.By != bySchedule {
+				texts = append(texts, run.Error)
+			}
+		}
+
+		return texts
+	}
+
+	if got := errorsOf("user:anna"); len(got) != 2 || got[0] != failed || got[1] != failed {
+		t.Errorf("anna, who may see the printer, reads %q", got)
+	}
+
+	for _, person := range []string{"user:gast", ""} {
+		assertNothingAboutThePrinter(t, person, overviewFor(t, h, person))
+
+		if got := errorsOf(person); len(got) != 2 || got[0] != errHiddenText || got[1] != errHiddenText {
+			t.Errorf("%q reads %q", person, got)
+		}
+	}
+}

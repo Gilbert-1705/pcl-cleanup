@@ -15,8 +15,8 @@
 # clones the tag itself (core-ref) and runs `make ui-build`, so a moved tag
 # stops a release there too.
 CORE_REPO   ?= https://github.com/prusa3d/prusa-connect.git
-CORE_COMMIT ?= v0.1.0-beta.2
-CORE_SHA    ?= a4af5a5716fef43b6393723687e0377282cac888
+CORE_COMMIT ?= v0.1.0-beta.3
+CORE_SHA    ?= 8093c2177599e245d4ff8aac558e201fd8fa5dde
 
 PNPM ?= pnpm
 

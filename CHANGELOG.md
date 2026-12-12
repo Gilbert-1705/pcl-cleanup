@@ -5,6 +5,18 @@ first. `version:` in `module.yaml` is the newest heading below. The names
 below are the setting keys and routes as they appear in `module.yaml` and
 `openapi.json`.
 
+## 0.5.2 - 2026-12-12
+
+The first stable release.
+
+### Changed
+
+- Built against Prusa Connect Local v0.1.0-beta.3 and needs at least that version (`require.core`). Since that version, installing and updating an extension takes the admin role of the organization.
+
+### Security
+
+- A run by hand of a printer rule (`POST /runs`) now names the rule's printer, so the overview shows its error only to a person who may observe that printer, as for the automatic printer run. Such runs recorded before 0.5.2 are treated the same by the printer their rule points to.
+
 ## 0.5.1 - 2026-11-28
 
 0.5.0 was submitted to the Plugin Marketplace and not published; 0.5.1 replaces it.
