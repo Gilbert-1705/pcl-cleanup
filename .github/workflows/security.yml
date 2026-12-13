@@ -56,7 +56,7 @@ jobs:
         continue-on-error: true
         run: |
           python3 -m venv "$RUNNER_TEMP/semgrep-venv"
-          "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install "semgrep==1.186.0"
+          "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install "semgrep==1.188.0"
 
       - name: Semgrep – static analysis
         id: semgrep
