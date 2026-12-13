@@ -93,7 +93,7 @@ func question(person string, rule Rule) accessapi.CheckParams {
 	}
 
 	// write_storage is granted on the storage kind as a whole in Prusa Connect
-	// Local v0.1.0-beta.1, not per storage. allowed_storages narrows it.
+	// Local up to v0.1.0-beta.3, not per storage. allowed_storages narrows it.
 	return accessapi.CheckParams{Subject: person, Action: actionWriteStorage, ObjectType: objectResourceKind, ObjectID: kindStorage}
 }
 

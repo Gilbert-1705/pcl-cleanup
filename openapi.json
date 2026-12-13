@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "cleanup",
-    "version": "0.5.1",
+    "version": "0.5.2",
     "description": "The routes of the cleanup module. Every path is relative to the mount the host assigns."
   },
   "paths": {
@@ -174,7 +174,7 @@
       "post": {
         "operationId": "record-run",
         "summary": "Record a cleanup the page did",
-        "description": "The page deletes with the signed-in person's rights and reports the result here, so the history lists it. Refused with 403 unless the signed-in person may delete where the rule points, with 422 for a rule that does not exist, negative counts or a rule name longer than 80. The host takes operate_resource on the module's instance before this is called. Takes a body of type application/json only.",
+        "description": "The page deletes with the signed-in person's rights and reports the result here, so the history lists it. Refused with 403 unless the signed-in person may delete where the rule points, with 422 for a rule that does not exist, negative counts or a rule name longer than 80. The host takes operate_resource on the module's instance before this is called. Takes a body of type application/json only. For a printer rule the module records the rule's printer with the run, so the overview shows the run's error only to a person who may observe that printer.",
         "responses": {
           "201": {
             "description": "The answer.",

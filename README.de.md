@@ -4,7 +4,7 @@
 
 Eine Erweiterung für [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), den selbst betriebenen Prusa-Connect-Server. Prusa Connect Local löscht von sich aus nichts: Die Kamera schreibt laufend Snapshots, eine Zeitraffer-Erweiterung legt je Druck einen Ordner an, und andere Erweiterungen speichern ebenfalls Bilder. Diese Erweiterung löscht solche Dateien nach Regeln je Ordner. Bevor etwas gelöscht wird, zeigt sie, was weg würde, wie der Speicher belegt ist und was zuletzt gelöscht wurde.
 
-Stand: 0.5.1, gebaut und getestet gegen Prusa Connect Local **v0.1.0-beta.2**; die Go-Tests laufen auch gegen v0.1.0-beta.1. Die Seite ist englisch mit deutscher Übersetzung; Prusa Connect Local zeigt die Sprache der lesenden Person. Pläne für spätere Versionen stehen in [ROADMAP.md](ROADMAP.md).
+Stand: 0.5.2, der erste stabile Release, gebaut und getestet gegen Prusa Connect Local **v0.1.0-beta.3**, die auch mindestens nötig ist. Die Seite ist englisch mit deutscher Übersetzung; Prusa Connect Local zeigt die Sprache der lesenden Person. Pläne für spätere Versionen stehen in [ROADMAP.md](ROADMAP.md).
 
 ## Was sie macht
 
@@ -118,17 +118,17 @@ Eine Regel, die noch niemand gespeichert hat, etwa eine voreingestellte, hat kei
 
 Grenzen, die man kennen sollte:
 
-- Bis Prusa Connect Local v0.1.0-beta.2 gilt `write_storage` für alle Speicher zusammen, nicht je Speicher. Erst `allowed_storages` grenzt auf einzelne Speicher ein.
+- Bis Prusa Connect Local v0.1.0-beta.3 gilt `write_storage` für alle Speicher zusammen, nicht je Speicher. Erst `allowed_storages` grenzt auf einzelne Speicher ein.
 - Gelesen wird auf der Seite (Vorschau, Belegung, Ordner) mit den Rechten der angemeldeten Person. Der automatische Drucker-Lauf liest Speicher mit dem eigenen `read_storage` des Moduls und Drucker nur mit der Operator-Rolle, die die Administration ihm gegeben hat (siehe oben).
 
 ## Installation
 
-Über den Prusa Plugin Marketplace, sobald sie dort gelistet ist, oder aus einem Release:
+Über den Prusa Plugin Marketplace unter **Settings → Extensions** (sie ist eine Community-Erweiterung: dort unter **Marketplace settings** den Schalter **Show community extensions** einschalten) oder aus einem Release. Seit Prusa Connect Local v0.1.0-beta.3 braucht das Installieren und Aktualisieren einer Erweiterung die Admin-Rolle der Organisation.
 
 ```sh
 make core
 make release
-prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.1 -from release/cleanup -approve
+prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.2 -from release/cleanup -approve
 ```
 
 Prusa Connect Local erkennt ein Update nur an der Version; jede Änderung hebt sie deshalb in `module.yaml`, `main.go` (`release`), `openapi.json` und `ui/package.json`. Nach einem Update den Server einmal neu starten, weil er den Browser-Teil nur beim Start lädt.
@@ -140,7 +140,7 @@ Prusa Connect Local erkennt ein Update nur an der Version; jede Änderung hebt s
 ## Bauen
 
 ```sh
-make core      # Prusa Connect Local v0.1.0-beta.2 nach .core holen, Commit prüfen, Bibliotheken bauen
+make core      # Prusa Connect Local v0.1.0-beta.3 nach .core holen, Commit prüfen, Bibliotheken bauen
 make test      # Go-Tests und svelte-check
 make release   # release/cleanup/ und release/cleanup-<version>.tar.gz
 ```
