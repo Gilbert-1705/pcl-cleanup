@@ -5,6 +5,12 @@ first. `version:` in `module.yaml` is the newest heading below. The names
 below are the setting keys and routes as they appear in `module.yaml` and
 `openapi.json`.
 
+## Unreleased
+
+### Fixed
+
+- A folder with tens of thousands of files no longer ends every scan with "504 … timed out in routes.serve after 10s". Listing and counting now go on across several requests while the page waits, and stop when nobody is waiting any more. Deleting by hand always lists the rule anew first.
+
 ## 0.5.2 - 2026-12-12
 
 The first stable release.

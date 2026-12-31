@@ -165,8 +165,10 @@ type RulePlan struct {
 	Truncated bool `json:"truncated,omitempty"`
 	// Lazy is a printer rule the overview does not scan, because reading a
 	// printer is slow and occupies it. The page asks for that rule alone.
-	Lazy  bool   `json:"lazy,omitempty"`
-	Error string `json:"error,omitempty"`
+	Lazy bool `json:"lazy,omitempty"`
+	// Pending is a rule still being listed. The page asks again.
+	Pending bool   `json:"pending,omitempty"`
+	Error   string `json:"error,omitempty"`
 
 	// deleteSizes and deleteNames go with Delete, for the history of an
 	// automatic printer run.
@@ -298,6 +300,8 @@ type Usage struct {
 	Items     []UsageItem `json:"items"`
 	Scanned   time.Time   `json:"scanned"`
 	Truncated bool        `json:"truncated,omitempty"`
+	// Pending is a storage still being counted. The page asks again.
+	Pending bool `json:"pending,omitempty"`
 }
 
 func usageOf(ctx context.Context, files lister, storage, principal string, now time.Time) (Usage, error) {

@@ -55,6 +55,8 @@ export interface RulePlan {
   truncated?: boolean;
   /** A printer rule the overview does not read. Ask for it alone. */
   lazy?: boolean;
+  /** Still being listed. The read functions below wait until it is not. */
+  pending?: boolean;
   error?: string;
 }
 
@@ -110,6 +112,7 @@ export interface Usage {
   items: UsageItem[];
   scanned: string;
   truncated?: boolean;
+  pending?: boolean;
 }
 
 // The app loads this bundle from /api/v1/modules/<namespace>/ui/ui/index.js.
@@ -179,14 +182,54 @@ export const writeRules = (
 ): Promise<{ rules: Rule[]; rules_version: string }> =>
   call(host, 'PUT', '/rules', rules, { 'If-Match': `"${version}"` });
 
-export const readPlans = async (host: ModuleHost): Promise<RulePlan[]> =>
-  (await call<{ plans: RulePlan[] }>(host, 'GET', '/plan')).plans;
+// A large folder takes longer to list than the server waits for one answer.
+// The module then answers "pending" and goes on, and the page asks again. Only
+// the first request asks for a new scan (fresh).
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+const settled = async <T>(ask: (first: boolean) => Promise<T>, pending: (answer: T) => boolean): Promise<T> => {
+  const until = Date.now() + 10 * 60 * 1000;
+  let answer = await ask(true);
+  while (pending(answer)) {
+    if (Date.now() > until) throw new Error('the scan did not finish within 10 minutes');
+    // Ask again at once: the module lists only while a request is open.
+    await pause(200);
+    answer = await ask(false);
+  }
+
+  return answer;
+};
+
+const plansAt = async (host: ModuleHost, query: string[]): Promise<RulePlan[]> =>
+  (await call<{ plans: RulePlan[] }>(host, 'GET', `/plan${query.length ? `?${query.join('&')}` : ''}`)).plans;
+
+/** Every rule's counts. progress hears of each answer, also an unfinished one. */
+export const readPlans = (host: ModuleHost, fresh: boolean, progress: (plans: RulePlan[]) => void): Promise<RulePlan[]> =>
+  settled(
+    async (first) => {
+      const plans = await plansAt(host, fresh && first ? ['fresh=1'] : []);
+      progress(plans);
+
+      return plans;
+    },
+    (plans) => plans.some((plan) => plan.pending),
+  );
+
+/** One rule with its paths, always listed anew, as a deletion relies on it. */
 export const readPlan = async (host: ModuleHost, id: string): Promise<RulePlan | undefined> =>
-  (await call<{ plans: RulePlan[] }>(host, 'GET', `/plan?rule=${encodeURIComponent(id)}`)).plans[0];
+  (
+    await settled(
+      (first) => plansAt(host, [`rule=${encodeURIComponent(id)}`, ...(first ? ['fresh=1'] : [])]),
+      (plans) => plans.some((plan) => plan.pending),
+    )
+  )[0];
 
 export const readUsage = (host: ModuleHost, storage: string, refresh: boolean): Promise<Usage> =>
-  call(host, 'GET', `/usage?storage=${encodeURIComponent(storage)}${refresh ? '&refresh=1' : ''}`);
+  settled(
+    (first) =>
+      call<Usage>(host, 'GET', `/usage?storage=${encodeURIComponent(storage)}${refresh && first ? '&refresh=1' : ''}`),
+    (usage) => Boolean(usage.pending),
+  );
 
 export interface Folders {
   storage: string;

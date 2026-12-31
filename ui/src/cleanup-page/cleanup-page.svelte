@@ -67,11 +67,13 @@
     }
   };
 
-  const scan = async (): Promise<void> => {
+  const scan = async (fresh = false): Promise<void> => {
     scanning = true;
     try {
-      const list = await readPlans(host);
-      plans = Object.fromEntries(list.map((plan) => [plan.rule_id, plan]));
+      await readPlans(host, fresh, (list) => {
+        // A pending rule has no counts yet, so it is left out until it does.
+        plans = Object.fromEntries(list.filter((plan) => !plan.pending).map((plan) => [plan.rule_id, plan]));
+      });
     } catch (error) {
       problem = t('error.scan', { detail: String(error) });
     } finally {
@@ -471,7 +473,7 @@
   <header class="flex flex-wrap items-center justify-between gap-3">
     <h1 class="text-lg font-semibold">{t('page.title')}</h1>
     <div class="flex items-center gap-2">
-      <Button variant="secondary" size="sm" disabled={scanning} onclick={() => void scan()}>
+      <Button variant="secondary" size="sm" disabled={scanning} onclick={() => void scan(true)}>
         {scanning ? t('page.scanning') : t('page.rescan')}
       </Button>
     </div>
@@ -488,7 +490,7 @@
       <CardTitle>{t('due.title')}</CardTitle>
     </CardHeader>
     <CardContent>
-      {#if !current || (scanning && Object.keys(plans).length === 0)}
+      {#if !current || (scanning && dueRules.length === 0)}
         <p class="text-sm text-muted-foreground">{t('page.scanning')}</p>
       {:else if dueRules.length === 0}
         <p class="text-sm text-muted-foreground">{t('due.none')}</p>
