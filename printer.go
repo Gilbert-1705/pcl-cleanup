@@ -250,12 +250,14 @@ func fillPlan(plan *RulePlan, units []unit, rule Rule, now time.Time) {
 		plan.DeleteFiles += u.Files
 		plan.DeleteSize += u.Size
 
-		if len(plan.Delete) < maxPlanPaths {
-			plan.Delete = append(plan.Delete, u.Path)
-			plan.deleteSizes = append(plan.deleteSizes, u.Size)
-			plan.deleteNames = append(plan.deleteNames, u.Name)
-		} else {
-			plan.Capped = true
-		}
+		plan.Delete = append(plan.Delete, u.Path)
+		plan.deleteSizes = append(plan.deleteSizes, u.Size)
+		plan.deleteNames = append(plan.deleteNames, u.Name)
+	}
+
+	// The list is newest first. One run takes the oldest of what is due.
+	if over := len(plan.Delete) - maxPlanPaths; over > 0 {
+		plan.Capped = true
+		plan.Delete, plan.deleteSizes, plan.deleteNames = plan.Delete[over:], plan.deleteSizes[over:], plan.deleteNames[over:]
 	}
 }

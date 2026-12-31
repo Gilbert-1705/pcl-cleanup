@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/prusa3d/prusa-connect/sdk/accessapi"
 	"github.com/prusa3d/prusa-connect/sdk/deviceapi"
@@ -436,5 +438,34 @@ func TestAPrinterRuleNeedsOperateOnThatPrinterAndIsNeverAutomatic(t *testing.T) 
 
 	if rec := call(t, h, "user:anna", "PUT", "/rules", string(body)); rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("a rule outside allowed_devices was answered %d %s", rec.Code, rec.Body)
+	}
+}
+
+// An update must not start the automatic run for a rule kept from before.
+func TestAPrinterRuleFromBeforeDoesNotRunOnItsOwn(t *testing.T) {
+	kept := Rule{ID: "usb", Name: "USB", Enabled: true, Target: targetPrinter, Device: "dev-1", Path: "usb",
+		Mode: modeFiles, Pattern: "*.bgcode", KeepDays: 30, CopyStorage: "local", SavedBy: "user:anna"}
+	settings := Settings{PrinterAuto: true, AllowedStorages: []string{"*"}, AllowedDevices: []string{"*"}}
+
+	err := mayRunAutomatically(t.Context(), nil, settings, kept)
+	if err == nil || !strings.Contains(err.Error(), "before 0.6.0") {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+// More is due than one run takes: it takes the oldest.
+func TestOneRunTakesTheOldest(t *testing.T) {
+	now := time.Now()
+	units := make([]unit, maxPlanPaths+2)
+
+	for i := range units {
+		units[i] = unit{Path: strconv.Itoa(i), Files: 1, Newest: now.Add(-time.Duration(48+i) * time.Hour)}
+	}
+
+	var plan RulePlan
+	fillPlan(&plan, units, Rule{KeepDays: 1}, now)
+
+	if !plan.Capped || len(plan.Delete) != maxPlanPaths || plan.Delete[0] != "2" || plan.Delete[maxPlanPaths-1] != strconv.Itoa(maxPlanPaths+1) {
+		t.Fatalf("first=%s last=%s n=%d", plan.Delete[0], plan.Delete[len(plan.Delete)-1], len(plan.Delete))
 	}
 }
