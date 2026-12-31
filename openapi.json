@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "cleanup",
-    "version": "0.5.2",
+    "version": "0.5.3",
     "description": "The routes of the cleanup module. Every path is relative to the mount the host assigns."
   },
   "paths": {
@@ -63,7 +63,7 @@
       "get": {
         "operationId": "read-plan",
         "summary": "What the rules would delete now",
-        "description": "Scans the folders the rules cover, with the signed-in person's rights, and answers per rule how many units, files and bytes it holds and would delete. With rule, the answer for that rule also lists the paths to delete, at most 3000. A printer rule is read only when asked for alone (lazy in the overview), never while the printer prints, never offers the file of the current or the last print, and by default offers a file only if a copy with the same name and size lies in the rule's copy folder (kept_no_copy counts the others). The host takes view_resource on the module's instance before this is called. A printer rule on a printer the person may not observe comes without its printer and path, with an error that says it is hidden.",
+        "description": "Scans the folders the rules cover, with the signed-in person's rights, and answers per rule how many units, files and bytes it holds and would delete. With rule, the answer for that rule also lists the paths to delete, at most 3000. A printer rule is read only when asked for alone (lazy in the overview), never while the printer prints, never offers the file of the current or the last print, and by default offers a file only if a copy with the same name and size lies in the rule's copy folder (kept_no_copy counts the others). The host takes view_resource on the module's instance before this is called. A printer rule on a printer the person may not observe comes without its printer and path, with an error that says it is hidden. A listing that takes longer than a few seconds answers pending: true; ask again until it does not. The module lists only while a request of the person is open. A finished answer is kept for five minutes per person; fresh lists anew.",
         "responses": {
           "200": {
             "description": "The answer.",
@@ -86,6 +86,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "description": "Any value lists again instead of answering a kept result.",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -94,7 +103,7 @@
       "get": {
         "operationId": "read-usage",
         "summary": "How a storage's space is spread",
-        "description": "The size and file count of every top-level entry of one storage in allowed_storages, largest first, listed with the signed-in person's rights. Kept for ten minutes per person unless refresh is set. The host takes view_resource on the module's instance before this is called.",
+        "description": "The size and file count of every top-level entry of one storage in allowed_storages, largest first, listed with the signed-in person's rights. Kept for five minutes per person unless refresh is set. A listing that takes longer than a few seconds answers pending: true; ask again until it does not. The module lists only while a request of the person is open. The host takes view_resource on the module's instance before this is called.",
         "responses": {
           "200": {
             "description": "The answer.",

@@ -1,6 +1,6 @@
 module github.com/gilbert-1705/pcl-cleanup
 
-go 1.26.11
+go 1.26.12
 
 require github.com/prusa3d/prusa-connect/sdk v0.0.0
 

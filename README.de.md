@@ -4,7 +4,7 @@
 
 Eine Erweiterung für [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), den selbst betriebenen Prusa-Connect-Server. Prusa Connect Local löscht von sich aus nichts: Die Kamera schreibt laufend Snapshots, eine Zeitraffer-Erweiterung legt je Druck einen Ordner an, und andere Erweiterungen speichern ebenfalls Bilder. Diese Erweiterung löscht solche Dateien nach Regeln je Ordner. Bevor etwas gelöscht wird, zeigt sie, was weg würde, wie der Speicher belegt ist und was zuletzt gelöscht wurde.
 
-Stand: 0.5.2, der erste stabile Release, gebaut und getestet gegen Prusa Connect Local **v0.1.0-beta.3**, die auch mindestens nötig ist. Die Seite ist englisch mit deutscher Übersetzung; Prusa Connect Local zeigt die Sprache der lesenden Person. Pläne für spätere Versionen stehen in [ROADMAP.md](ROADMAP.md).
+Stand: 0.5.3, gebaut und getestet gegen Prusa Connect Local **v0.1.0-beta.3**, die auch mindestens nötig ist. Die Seite ist englisch mit deutscher Übersetzung; Prusa Connect Local zeigt die Sprache der lesenden Person. Pläne für spätere Versionen stehen in [ROADMAP.md](ROADMAP.md).
 
 ## Was sie macht
 
@@ -67,6 +67,8 @@ Der Kopie-Speicher muss in `allowed_storages` stehen.
 
 ### Automatisches Aufräumen am Drucker
 
+> **Bekannter Fehler:** In dieser Version kann der automatische Lauf keinen Drucker lesen und löscht deshalb nichts. Prusa Connect Local lehnt ihn ab, weil das Modul `observe` und `operate` nicht für eigene Arbeit anfordert. Das Aufräumen eines Druckers von Hand ist nicht betroffen.
+
 Ab Werk aus. Schaltet die Administration es ein, laufen aktive Drucker-Regeln zusätzlich alle `auto_interval`. Weil in dem Moment niemand angemeldet ist, liest und löscht das Modul **als es selbst**, über das Modulprotokoll (`device.files`, `device.command` mit `delete_file`). Jede dieser Bedingungen muss gelten, sonst wird die Regel ausgelassen und die Seite sagt, warum:
 
 1. `printer_auto` ist an und `auto_interval` gesetzt.
@@ -128,7 +130,7 @@ Grenzen, die man kennen sollte:
 ```sh
 make core
 make release
-prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.2 -from release/cleanup -approve
+prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.3 -from release/cleanup -approve
 ```
 
 Prusa Connect Local erkennt ein Update nur an der Version; jede Änderung hebt sie deshalb in `module.yaml`, `main.go` (`release`), `openapi.json` und `ui/package.json`. Nach einem Update den Server einmal neu starten, weil er den Browser-Teil nur beim Start lädt.

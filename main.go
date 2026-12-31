@@ -44,7 +44,7 @@ import (
 
 const (
 	name    = "cleanup"
-	release = extension.Version("0.5.2")
+	release = extension.Version("0.5.3")
 )
 
 //go:embed openapi.json

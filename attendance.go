@@ -98,21 +98,11 @@ func attended[T any](ctx context.Context, a *attendance, person string, denied e
 	)
 
 	for range deniedTries {
-		if err = a.await(ctx, person); err != nil {
+		if err = a.claim(ctx, person); err != nil {
 			return out, err
 		}
 
-		select {
-		case a.calls <- struct{}{}:
-		case <-ctx.Done():
-			return out, ctx.Err()
-		}
-
-		// The wait for a free place may have outlasted the request.
-		if err = a.await(ctx, person); err == nil {
-			out, err = call()
-		}
-
+		out, err = call()
 		<-a.calls
 
 		if !errors.Is(err, denied) {
@@ -121,6 +111,37 @@ func attended[T any](ctx context.Context, a *attendance, person string, denied e
 	}
 
 	return out, err
+}
+
+// claim takes one of the places for a call once a request of person is open.
+// A place is never held while waiting for one, so a scan nobody waits for
+// does not hold up another person's.
+func (a *attendance) claim(ctx context.Context, person string) error {
+	for {
+		if err := a.await(ctx, person); err != nil {
+			return err
+		}
+
+		select {
+		case a.calls <- struct{}{}:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+
+		// The wait for a free place may have outlasted the request.
+		if a.here(person) {
+			return nil
+		}
+
+		<-a.calls
+	}
+}
+
+func (a *attendance) here(person string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return person == "" || a.open[person] > 0
 }
 
 type attendedFiles struct {
