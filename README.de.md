@@ -81,6 +81,7 @@ Ab Werk aus. Schaltet die Administration es ein, laufen aktive Drucker-Regeln zu
 
    Zurücknehmen mit `DELETE /api/v1/grants/device/{device_id}?relation=operator&subject=sink:cleanup`.
 5. Der Drucker ist verbunden und druckt nicht, sein Ordner wurde frisch gelesen, und die Kopien wurden vollständig gelesen.
+6. Die Regel wurde mit 0.6.0 oder neuer in geänderter Form gespeichert. Eine Regel aus einer älteren Version wartet, bis jemand sie einmal aus- und wieder einschaltet.
 
 Jeder Lauf löscht höchstens `printer_auto_max` Dateien je Regel (Standard 50), die ältesten zuerst. Direkt vor jeder Datei fragt er die Aufträge des Druckers erneut und hört auf, wenn ein Druck begonnen hat oder die Datei zu der des laufenden oder letzten Drucks wurde. Jede gelöschte Datei steht im Verlauf.
 

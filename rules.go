@@ -58,6 +58,11 @@ type Rule struct {
 	SkipCopyCheck bool   `json:"skip_copy_check,omitempty"`
 	SavedBy       string `json:"saved_by,omitempty"`
 	Hidden        bool   `json:"hidden,omitempty"`
+	// Armed lets a printer rule run on its own. The server sets it when a
+	// rule is saved in a changed form, never the page. Rules stored before
+	// 0.6.0 lack it: the automatic run did not work then, so no update may
+	// start it for a rule nobody has saved since.
+	Armed bool `json:"armed,omitempty"`
 }
 
 const (
@@ -86,6 +91,7 @@ var printPathSuffixes = []string{".bgcode", ".gcode", ".bgc", ".gco"}
 // the list.
 func sameRule(a, b Rule) bool {
 	a.SavedBy, b.SavedBy = "", ""
+	a.Armed, b.Armed = false, false
 
 	return a == b
 }

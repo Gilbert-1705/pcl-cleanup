@@ -81,6 +81,7 @@ Off by default. When the operator turns it on, active printer rules also run eve
 
    Take it back with `DELETE /api/v1/grants/device/{device_id}?relation=operator&subject=sink:cleanup`.
 5. The printer is connected and not printing, its folder was read fresh, and the copies were read completely.
+6. The rule was saved in a changed form with 0.6.0 or later. A rule kept from an older version waits until somebody switches it off and on once.
 
 Each run deletes at most `printer_auto_max` files per rule (default 50), the oldest first. Right before each file it asks the printer's jobs again and stops if a print started or the file became the one of the current or last print. Every deleted file is written into the history.
 

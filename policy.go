@@ -134,7 +134,7 @@ func adopt(ctx context.Context, access checker, settings Settings, person string
 	for i, rule := range saved {
 		old, existed := before[rule.ID]
 		if existed && sameRule(old, rule) {
-			rule.SavedBy = old.SavedBy
+			rule.SavedBy, rule.Armed = old.SavedBy, old.Armed
 			out[i] = rule
 
 			continue
@@ -158,7 +158,7 @@ func adopt(ctx context.Context, access checker, settings Settings, person string
 			return nil, fmt.Errorf("%s: %w", rule.Name, err)
 		}
 
-		rule.SavedBy = person
+		rule.SavedBy, rule.Armed = person, true
 		out[i] = rule
 	}
 
@@ -193,6 +193,8 @@ func mayRunAutomatically(ctx context.Context, access checker, settings Settings,
 		return errors.New("an automatic printer rule has to check for copies")
 	case rule.SavedBy == "":
 		return errors.New("nobody has saved this rule since 0.3.0, so it only runs by hand until it is saved once")
+	case rule.printer() && !rule.Armed:
+		return errors.New("this rule was saved before 0.6.0; switch it off and on once, then it runs on its own")
 	}
 
 	if err := settings.placeAllowed(rule); err != nil {
