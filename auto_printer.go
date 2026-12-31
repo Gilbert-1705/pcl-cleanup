@@ -68,7 +68,7 @@ func runPrinter(
 		record.Partial = true
 	}
 
-	record.Partial = record.Partial || plan.Truncated
+	record.Partial = record.Partial || plan.Truncated || plan.Capped
 
 	for _, i := range order {
 		file := plan.Delete[i]

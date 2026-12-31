@@ -5,6 +5,24 @@ first. `version:` in `module.yaml` is the newest heading below. The names
 below are the setting keys and routes as they appear in `module.yaml` and
 `openapi.json`.
 
+## 0.5.3 - 2026-12-31
+
+### Fixed
+
+- A folder with tens of thousands of files no longer ends every scan with "504 … timed out in routes.serve after 10s". Listing and counting now go on across several requests while the page waits, and stop when nobody is waiting any more. Deleting by hand always lists the rule anew first.
+- `GET /plan` and `GET /usage` answer `pending: true` while a listing runs, and `GET /plan` takes `fresh`.
+
+### Changed
+
+- Built with Go 1.26.12 and Vite 8.3.8.
+- Storage usage is kept for five minutes per person (was ten). Plans are not held: each visit lists anew, as before.
+- The page says before a deletion that one run takes at most 3,000 per rule, and no longer calls that "only part scanned".
+- `GET /plan` and `GET /usage` refuse a request without a person (403), and `POST /runs` refuses numbers larger than one run can delete (422).
+
+### Known issues
+
+- The automatic printer run (`printer_auto`) cannot read a printer and deletes nothing; this has been so since it was added. Cleaning by hand is not affected.
+
 ## 0.5.2 - 2026-12-12
 
 The first stable release.

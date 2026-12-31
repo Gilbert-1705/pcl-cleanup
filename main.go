@@ -44,7 +44,7 @@ import (
 
 const (
 	name    = "cleanup"
-	release = extension.Version("0.5.2")
+	release = extension.Version("0.5.3")
 )
 
 //go:embed openapi.json
@@ -119,6 +119,7 @@ func run() error {
 	}
 
 	m.wg.Wait()
+	m.scans.wg.Wait()
 
 	return nil
 }
@@ -138,8 +139,13 @@ type module struct {
 	// one loads, checks and writes the list as a whole.
 	saving sync.Mutex
 
+	// ctx ends when the module stops; scans run under it, not under the request
+	// that started them.
+	ctx    context.Context
+	scans  scans
+	asking attendance
+
 	mu      sync.Mutex
-	usage   map[string]Usage
 	nextRun time.Time
 	running bool
 	// skipped is why the last automatic run left a rule out, by rule id.
@@ -151,9 +157,9 @@ func (m *module) start(ctx context.Context, settings Settings, dir string) error
 
 	m.once.Do(func() {
 		m.settings = settings
+		m.ctx = ctx
 		m.rules = rulesFile{path: dataPath(dir, "regeln.json")}
 		m.history = loadHistory(dataPath(dir, "verlauf.json"))
-		m.usage = map[string]Usage{}
 		m.skipped = map[string]string{}
 
 		if _, err = m.rules.load(); err != nil {
@@ -288,15 +294,18 @@ func (m *module) runRules(ctx context.Context, by, caller string) []RunRecord {
 	}
 	m.mu.Unlock()
 
-	m.forgetUsage()
+	m.scans.forget()
 
 	return out
 }
 
-func (m *module) forgetUsage() {
-	m.mu.Lock()
-	m.usage = map[string]Usage{}
-	m.mu.Unlock()
+// background is the context scans run under.
+func (m *module) background() context.Context {
+	if m.ctx == nil {
+		return context.Background()
+	}
+
+	return m.ctx
 }
 
 // State is what the page reads first.
@@ -458,6 +467,13 @@ func (m *module) routes() http.Handler {
 	})
 
 	mux.HandleFunc("GET /plan", func(w http.ResponseWriter, r *http.Request) {
+		// Without a person the storage would be listed as the module itself.
+		if strings.TrimSpace(routesapi.PrincipalOf(r)) == "" {
+			refuse(w, http.StatusForbidden, errNobody)
+
+			return
+		}
+
 		rules, err := m.rules.load()
 		if err != nil {
 			refuse(w, http.StatusInternalServerError, err)
@@ -468,7 +484,17 @@ func (m *module) routes() http.Handler {
 		only := r.URL.Query().Get("rule")
 		person := routesapi.PrincipalOf(r)
 		view := newViewer(r.Context(), m.access, person)
+		defer m.asking.enter(person)()
+
+		fresh := r.URL.Query().Get("fresh") != ""
 		plans := []RulePlan{}
+		// The scans that run apart from this request, by their place in plans.
+		type running struct {
+			at  int
+			key string
+			job *scanJob
+		}
+		var waiting []running
 
 		for _, rule := range rules {
 			if only != "" && rule.ID != only {
@@ -485,13 +511,38 @@ func (m *module) routes() http.Handler {
 				continue
 			}
 
-			plan := m.planFor(r.Context(), rule, person, only != "")
-			if only == "" {
-				// The overview carries the counts; the paths come per rule.
-				plan.Delete = nil
+			plan, scan := m.planFor(rule, person, only != "")
+			if scan != nil {
+				key := planKey(person, rule)
+				job := m.scans.start(m.background(), key, fresh, true, scan)
+				waiting = append(waiting, running{at: len(plans), key: key, job: job})
 			}
 
 			plans = append(plans, plan)
+		}
+
+		// All scans run at once, and the request waits for them together.
+		until, cancel := context.WithTimeout(r.Context(), scanWait)
+		defer cancel()
+
+		var finished []string
+
+		for _, w := range waiting {
+			if value, ok := w.job.wait(until); ok {
+				plans[w.at] = value.(RulePlan)
+				finished = append(finished, w.key)
+			}
+		}
+
+		if len(finished) == len(waiting) {
+			m.scans.answered(finished)
+		}
+
+		if only == "" {
+			// The overview carries the counts; the paths come per rule.
+			for i := range plans {
+				plans[i].Delete = nil
+			}
 		}
 
 		answer(w, http.StatusOK, map[string]any{"plans": plans})
@@ -513,30 +564,42 @@ func (m *module) routes() http.Handler {
 
 		// Listed with the person's rights, so the cache is per person.
 		person := routesapi.PrincipalOf(r)
-		key := person + "\x00" + storage
-
-		m.mu.Lock()
-		cached, ok := m.usage[key]
-		m.mu.Unlock()
-
-		if ok && r.URL.Query().Get("refresh") == "" && time.Since(cached.Scanned) < 10*time.Minute {
-			answer(w, http.StatusOK, cached)
+		if strings.TrimSpace(person) == "" {
+			refuse(w, http.StatusForbidden, errNobody)
 
 			return
 		}
 
-		usage, err := usageOf(r.Context(), m.files, storage, person, time.Now())
-		if err != nil {
+		key := "usage\x00" + person + "\x00" + storage
+
+		defer m.asking.enter(person)()
+
+		job := m.scans.start(m.background(), key, r.URL.Query().Get("refresh") != "", false, func(ctx context.Context) (any, bool) {
+			usage, err := usageOf(ctx, attendedFiles{m.files, &m.asking}, storage, person, time.Now())
+			if err != nil {
+				return err, false
+			}
+
+			return usage, true
+		})
+
+		until, cancel := context.WithTimeout(r.Context(), scanWait)
+		defer cancel()
+
+		value, ok := job.wait(until)
+		if !ok {
+			answer(w, http.StatusOK, Usage{Storage: storage, Items: []UsageItem{}, Pending: true})
+
+			return
+		}
+
+		if err, failed := value.(error); failed {
 			refuse(w, http.StatusBadGateway, err)
 
 			return
 		}
 
-		m.mu.Lock()
-		m.usage[key] = usage
-		m.mu.Unlock()
-
-		answer(w, http.StatusOK, usage)
+		answer(w, http.StatusOK, value)
 	})
 
 	// The page picks the folder with the copies of a printer rule from here:
@@ -626,7 +689,7 @@ func (m *module) routes() http.Handler {
 		record.At = time.Now()
 		record.By = byHand + person
 		m.history.add(record)
-		m.forgetUsage()
+		m.scans.forget()
 
 		answer(w, http.StatusCreated, record)
 	})
@@ -680,26 +743,55 @@ func (m *module) routes() http.Handler {
 // allowed_storages, or a printer rule outside allowed_devices, answers only
 // that. A printer rule is read only when asked for alone (full), because
 // reading a printer is slow and occupies it.
-func (m *module) planFor(ctx context.Context, rule Rule, person string, full bool) RulePlan {
+//
+// A rule that has to be listed comes back as pending, with the scan that
+// finishes it.
+func (m *module) planFor(rule Rule, person string, full bool) (RulePlan, func(context.Context) (any, bool)) {
+	plan := RulePlan{
+		RuleID: rule.ID, Name: rule.Name, Target: rule.Target, Storage: rule.Storage, Device: rule.Device,
+		Path: rule.Path, Enabled: rule.Enabled, Delete: []string{},
+	}
+
 	if err := m.settings.placeAllowed(rule); err != nil {
-		return RulePlan{
-			RuleID: rule.ID, Name: rule.Name, Target: rule.Target, Storage: rule.Storage, Device: rule.Device,
-			Path: rule.Path, Enabled: rule.Enabled, Delete: []string{}, Error: err.Error(),
+		plan.Error = err.Error()
+
+		return plan, nil
+	}
+
+	if rule.printer() {
+		plan.Target, plan.Storage = targetPrinter, ""
+
+		if !full {
+			plan.Enabled, plan.Lazy = false, true
+
+			return plan, nil
 		}
+	} else {
+		plan.Target, plan.Device = targetStorage, ""
 	}
 
-	if !rule.printer() {
-		return planRule(ctx, m.files, rule, person, time.Now())
-	}
+	plan.Pending = true
 
-	if !full {
-		return RulePlan{
-			RuleID: rule.ID, Name: rule.Name, Target: targetPrinter, Device: rule.Device, Path: rule.Path,
-			Delete: []string{}, Lazy: true,
+	return plan, func(ctx context.Context) (any, bool) {
+		files := attendedFiles{m.files, &m.asking}
+
+		var done RulePlan
+		if rule.printer() {
+			done = planPrinter(ctx, attendedPrinters{m.printers, &m.asking}, files, rule, person, time.Now())
+		} else {
+			done = planRule(ctx, files, rule, person, time.Now())
 		}
-	}
 
-	return planPrinter(ctx, m.printers, m.files, rule, person, time.Now())
+		return done, done.Error == ""
+	}
+}
+
+// planKey names a scan by the person and the whole rule, so a changed rule is
+// scanned again.
+func planKey(person string, rule Rule) string {
+	raw, _ := json.Marshal(rule)
+
+	return "plan\x00" + person + "\x00" + string(raw)
 }
 
 func answer(w http.ResponseWriter, status int, body any) {

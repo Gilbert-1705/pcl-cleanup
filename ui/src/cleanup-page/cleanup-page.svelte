@@ -67,11 +67,13 @@
     }
   };
 
-  const scan = async (): Promise<void> => {
+  const scan = async (fresh = false): Promise<void> => {
     scanning = true;
     try {
-      const list = await readPlans(host);
-      plans = Object.fromEntries(list.map((plan) => [plan.rule_id, plan]));
+      await readPlans(host, fresh, (list) => {
+        // A pending rule has no counts yet, so it is left out until it does.
+        plans = Object.fromEntries(list.filter((plan) => !plan.pending).map((plan) => [plan.rule_id, plan]));
+      });
     } catch (error) {
       problem = t('error.scan', { detail: String(error) });
     } finally {
@@ -191,7 +193,7 @@
       units: done,
       files: Math.round(plan.delete_files * share),
       freed: Math.round(plan.delete_size * share),
-      partial: Boolean(plan.truncated) || done < paths.length,
+      partial: Boolean(plan.truncated || plan.capped) || done < paths.length,
       ...(failure ? { error: failure } : {}),
     };
     await recordRun(host, record);
@@ -444,9 +446,11 @@
     const main = plan
       ? t('rule.cleanTextSize', { units, place, keep, size: bytes(plan.delete_size) })
       : t('rule.cleanText', { units, place, keep });
-    if (rule.target !== 'printer') return main;
+    // Say before the deletion that one run does not take all of it.
+    const whole = plan?.capped ? `${main} ${t('confirm.capped')}` : main;
+    if (rule.target !== 'printer') return whole;
 
-    return `${main} ${t(rule.skip_copy_check ? 'rule.cleanPrinter' : 'rule.cleanPrinterCopies')}`;
+    return `${whole} ${t(rule.skip_copy_check ? 'rule.cleanPrinter' : 'rule.cleanPrinterCopies')}`;
   };
 
   const describeBy = (by: string): string => {
@@ -471,7 +475,7 @@
   <header class="flex flex-wrap items-center justify-between gap-3">
     <h1 class="text-lg font-semibold">{t('page.title')}</h1>
     <div class="flex items-center gap-2">
-      <Button variant="secondary" size="sm" disabled={scanning} onclick={() => void scan()}>
+      <Button variant="secondary" size="sm" disabled={scanning} onclick={() => void scan(true)}>
         {scanning ? t('page.scanning') : t('page.rescan')}
       </Button>
     </div>
@@ -488,7 +492,7 @@
       <CardTitle>{t('due.title')}</CardTitle>
     </CardHeader>
     <CardContent>
-      {#if !current || (scanning && Object.keys(plans).length === 0)}
+      {#if !current || (scanning && dueRules.length === 0)}
         <p class="text-sm text-muted-foreground">{t('page.scanning')}</p>
       {:else if dueRules.length === 0}
         <p class="text-sm text-muted-foreground">{t('due.none')}</p>
@@ -509,7 +513,9 @@
         <div class="mt-2">
           <ConfirmDialog
             title={t('due.confirmTitle')}
-            description={t('due.confirmText', { count: dueRules.length, size: bytes(dueSize) })}
+            description={dueRules.some((rule) => plans[rule.id]?.capped)
+              ? `${t('due.confirmText', { count: dueRules.length, size: bytes(dueSize) })} ${t('confirm.capped')}`
+              : t('due.confirmText', { count: dueRules.length, size: bytes(dueSize) })}
             confirmLabel={t('rule.confirmDelete')}
             variant="destructive"
             onConfirm={() => void runDue()}
@@ -587,6 +593,7 @@
                     {#if plan.oldest && when(plan.oldest)}· {t('plan.oldest', { date: when(plan.oldest) })}{/if}
                     · <strong>{t('plan.toDelete', { count: plan.delete_units, size: bytes(plan.delete_size) })}</strong>
                     {#if plan.truncated}· {t('plan.truncated')}{/if}
+                    {#if plan.capped}· {t('plan.capped')}{/if}
                   </p>
                   {#if rule.target === 'printer'}
                     <ul class="text-sm text-muted-foreground">
