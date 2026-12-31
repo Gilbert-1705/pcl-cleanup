@@ -5,6 +5,16 @@ first. `version:` in `module.yaml` is the newest heading below. The names
 below are the setting keys and routes as they appear in `module.yaml` and
 `openapi.json`.
 
+## 0.6.0 - 2026-12-31
+
+### Fixed
+
+- The automatic printer run (`printer_auto`) can now read a printer and delete on it. Before, the server refused it, because `module.yaml` only asked about `observe` and `operate` and did not request them for the module's own work.
+
+### Changed
+
+- The module requests the permissions `observe` and `operate`. Approving the update grants `observe` on the printers of the organization, also while `printer_auto` is off. `operate` is not granted by the install; an operator grants it for each printer the automatic run may clean.
+
 ## 0.5.3 - 2026-12-31
 
 ### Fixed

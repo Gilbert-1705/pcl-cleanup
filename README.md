@@ -4,7 +4,7 @@
 
 An extension for [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), the self-hosted Prusa Connect server. Prusa Connect Local never deletes anything on its own: the camera keeps writing snapshots, a timelapse extension writes one folder per print, and other extensions may store pictures too. This extension deletes such files by rules per folder. Before anything is deleted, it shows what would go, how the storage is used, and what was deleted last.
 
-Status: 0.5.3, built and tested against Prusa Connect Local **v0.1.0-beta.3** and needing at least that version. The page is English with a German translation; Prusa Connect Local shows the one that matches the reader's language. Plans for later versions are in [ROADMAP.md](ROADMAP.md).
+Status: 0.6.0, built and tested against Prusa Connect Local **v0.1.0-beta.3** and needing at least that version. The page is English with a German translation; Prusa Connect Local shows the one that matches the reader's language. Plans for later versions are in [ROADMAP.md](ROADMAP.md).
 
 ## What it does
 
@@ -67,8 +67,6 @@ The copy storage has to be in `allowed_storages`.
 
 ### Automatic printer cleanup
 
-> **Known issue:** in this version the automatic run cannot read a printer and therefore deletes nothing. Prusa Connect Local refuses it because the module does not ask for `observe` and `operate` for its own work. Cleaning a printer by hand is not affected.
-
 Off by default. When the operator turns it on, active printer rules also run every `auto_interval`. Because nobody is signed in at that moment, the module reads and deletes **as itself**, through the module protocol (`device.files`, `device.command` with `delete_file`). Every one of these has to hold, or the rule is skipped and the page says why:
 
 1. `printer_auto` is on and `auto_interval` is set.
@@ -103,7 +101,7 @@ Under Settings → Extensions → Cleanup:
 | `printer_auto_max` | `50` | At most this many files per printer rule and automatic run, 1 to 500. |
 | `printer_auto_dry_run` | `true` | The automatic printer run only writes down what it would delete. |
 
-Permissions the module asks for: `read_storage` and a data folder of its own (`regeln.json`, `verlauf.json`). It declares no network connection (`egress`). On printers it holds nothing unless the operator grants it the operator role for the automatic printer run. It also asks the server three questions it never acts on itself (`checks: write_storage, operate, observe`), also for people who are not signed in at that moment (`check_absent_people`). See below.
+Permissions the module asks for: `read_storage`, `observe`, `operate` and a data folder of its own (`regeln.json`, `verlauf.json`). It declares no network connection (`egress`). Approving the install grants `observe`, so the module itself may see the printers of the organization. It does not grant `operate`: the module can change nothing on a printer until an operator grants it the operator role there, for the automatic printer run. It also asks the server one question it never acts on itself (`checks: write_storage`), and asks all three about people, also ones who are not signed in at that moment (`check_absent_people`). See below.
 
 ### Permissions
 
@@ -130,7 +128,7 @@ From the Prusa Plugin Marketplace under **Settings → Extensions** (it is a com
 ```sh
 make core
 make release
-prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.3 -from release/cleanup -approve
+prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.6.0 -from release/cleanup -approve
 ```
 
 Prusa Connect Local recognises an update only by its version, so every change raises it in `module.yaml`, `main.go` (`release`), `openapi.json` and `ui/package.json`. Restart the server once after an update, because it loads the browser part only at start.

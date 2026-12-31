@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "cleanup",
-    "version": "0.5.3",
+    "version": "0.6.0",
     "description": "The routes of the cleanup module. Every path is relative to the mount the host assigns."
   },
   "paths": {

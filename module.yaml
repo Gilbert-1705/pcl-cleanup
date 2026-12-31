@@ -6,14 +6,14 @@
 # the texts in this file are English.
 #
 # Install (see README.md):
-#   prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.5.3 -from <release> -approve
+#   prusa-connect module add github.com/gilbert-1705/pcl-cleanup@0.6.0 -from <release> -approve
 
 name: cleanup
 title: Cleanup
 summary: Deletes old camera snapshots, timelapses and images of other extensions by per-folder rules, and optionally old print files on a printer's USB drive. Shows first what would go and how storage is used, then deletes with your own rights.
 codeowner: Gilbert-1705
 kind: sink
-version: 0.5.3
+version: 0.6.0
 license: MIT
 contract_major: 1
 openapi: openapi.json
@@ -39,23 +39,28 @@ require:
 # their rights and as itself to find the copies for the automatic printer run.
 # It never deletes in a storage: the page does, with the signed-in person's
 # rights. The module protocol has no call to delete in a storage yet, so
-# storage rules do not run on their own (ROADMAP.md). By hand, printers are
-# read for the person on the page, with their rights. The module holds no
-# right on any printer unless the operator grants its instance the operator
-# role on one for the automatic printer run (printer_auto, off by default);
-# install does not write that grant.
+# storage rules do not run on their own (ROADMAP.md).
+#
+# observe and operate are for the automatic printer run (printer_auto, off by
+# default), which reads the jobs, lists a folder and sends delete_file as the
+# module itself. Approving the install grants observe, so the module may see
+# every printer of the organization. It cannot grant operate: the operator
+# writes that for each printer, and without it the module changes nothing on
+# any printer. By hand, printers are read for the person on the page, with
+# their rights.
+#
+# The same two entries let the module ask whether a person may observe or
+# operate a printer, so they are not listed under checks again.
 permissions:
   - read_storage
+  - observe
+  - operate
 
 # Asked, never taken: whether the person saving or removing a rule may delete
-# there (write_storage on storages, operate on the printer), and again before
-# every automatic printer run for the person who saved the rule (policy.go).
-# observe: the page shows what a printer rule did on a printer, and who saved
-# a rule, only to a person who may see that printer (visibility.go).
+# there (write_storage on storages), and again before every automatic printer
+# run for the person who saved the rule (policy.go).
 checks:
   - write_storage
-  - operate
-  - observe
 # The automatic printer run asks about the rule's author, who is usually not on
 # the page at that moment.
 check_absent_people: true
