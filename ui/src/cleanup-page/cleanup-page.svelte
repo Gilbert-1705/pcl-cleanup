@@ -193,7 +193,7 @@
       units: done,
       files: Math.round(plan.delete_files * share),
       freed: Math.round(plan.delete_size * share),
-      partial: Boolean(plan.truncated) || done < paths.length,
+      partial: Boolean(plan.truncated || plan.capped) || done < paths.length,
       ...(failure ? { error: failure } : {}),
     };
     await recordRun(host, record);
@@ -446,9 +446,11 @@
     const main = plan
       ? t('rule.cleanTextSize', { units, place, keep, size: bytes(plan.delete_size) })
       : t('rule.cleanText', { units, place, keep });
-    if (rule.target !== 'printer') return main;
+    // Say before the deletion that one run does not take all of it.
+    const whole = plan?.capped ? `${main} ${t('confirm.capped')}` : main;
+    if (rule.target !== 'printer') return whole;
 
-    return `${main} ${t(rule.skip_copy_check ? 'rule.cleanPrinter' : 'rule.cleanPrinterCopies')}`;
+    return `${whole} ${t(rule.skip_copy_check ? 'rule.cleanPrinter' : 'rule.cleanPrinterCopies')}`;
   };
 
   const describeBy = (by: string): string => {
@@ -511,7 +513,9 @@
         <div class="mt-2">
           <ConfirmDialog
             title={t('due.confirmTitle')}
-            description={t('due.confirmText', { count: dueRules.length, size: bytes(dueSize) })}
+            description={dueRules.some((rule) => plans[rule.id]?.capped)
+              ? `${t('due.confirmText', { count: dueRules.length, size: bytes(dueSize) })} ${t('confirm.capped')}`
+              : t('due.confirmText', { count: dueRules.length, size: bytes(dueSize) })}
             confirmLabel={t('rule.confirmDelete')}
             variant="destructive"
             onConfirm={() => void runDue()}
@@ -589,6 +593,7 @@
                     {#if plan.oldest && when(plan.oldest)}· {t('plan.oldest', { date: when(plan.oldest) })}{/if}
                     · <strong>{t('plan.toDelete', { count: plan.delete_units, size: bytes(plan.delete_size) })}</strong>
                     {#if plan.truncated}· {t('plan.truncated')}{/if}
+                    {#if plan.capped}· {t('plan.capped')}{/if}
                   </p>
                   {#if rule.target === 'printer'}
                     <ul class="text-sm text-muted-foreground">

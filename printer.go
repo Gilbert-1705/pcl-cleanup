@@ -255,7 +255,7 @@ func fillPlan(plan *RulePlan, units []unit, rule Rule, now time.Time) {
 			plan.deleteSizes = append(plan.deleteSizes, u.Size)
 			plan.deleteNames = append(plan.deleteNames, u.Name)
 		} else {
-			plan.Truncated = true
+			plan.Capped = true
 		}
 	}
 }

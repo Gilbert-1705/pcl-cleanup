@@ -140,6 +140,7 @@ type RunRecord struct {
 const (
 	maxRecordRule  = 80
 	maxRecordError = 500
+	maxRecordFreed = 1 << 50
 )
 
 // clean holds a run the page reports to the bounds the page itself can
@@ -155,6 +156,8 @@ func (r *RunRecord) clean() error {
 		return errors.New("rule is empty or longer than 80")
 	case r.Units < 0 || r.Files < 0 || r.Freed < 0:
 		return errors.New("units, files and freed cannot be negative")
+	case r.Units > maxPlanPaths || r.Files > maxWalked || r.Freed > maxRecordFreed:
+		return errors.New("units, files or freed are more than one run can delete")
 	}
 
 	// Only the module writes the files and the printer of an automatic run.

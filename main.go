@@ -467,6 +467,13 @@ func (m *module) routes() http.Handler {
 	})
 
 	mux.HandleFunc("GET /plan", func(w http.ResponseWriter, r *http.Request) {
+		// Without a person the storage would be listed as the module itself.
+		if strings.TrimSpace(routesapi.PrincipalOf(r)) == "" {
+			refuse(w, http.StatusForbidden, errNobody)
+
+			return
+		}
+
 		rules, err := m.rules.load()
 		if err != nil {
 			refuse(w, http.StatusInternalServerError, err)
@@ -484,6 +491,7 @@ func (m *module) routes() http.Handler {
 		// The scans that run apart from this request, by their place in plans.
 		type running struct {
 			at  int
+			key string
 			job *scanJob
 		}
 		var waiting []running
@@ -505,8 +513,9 @@ func (m *module) routes() http.Handler {
 
 			plan, scan := m.planFor(rule, person, only != "")
 			if scan != nil {
-				job := m.scans.start(m.background(), planKey(person, rule), fresh, scan)
-				waiting = append(waiting, running{at: len(plans), job: job})
+				key := planKey(person, rule)
+				job := m.scans.start(m.background(), key, fresh, true, scan)
+				waiting = append(waiting, running{at: len(plans), key: key, job: job})
 			}
 
 			plans = append(plans, plan)
@@ -516,10 +525,17 @@ func (m *module) routes() http.Handler {
 		until, cancel := context.WithTimeout(r.Context(), scanWait)
 		defer cancel()
 
+		var finished []string
+
 		for _, w := range waiting {
 			if value, ok := w.job.wait(until); ok {
 				plans[w.at] = value.(RulePlan)
+				finished = append(finished, w.key)
 			}
+		}
+
+		if len(finished) == len(waiting) {
+			m.scans.answered(finished)
 		}
 
 		if only == "" {
@@ -548,11 +564,17 @@ func (m *module) routes() http.Handler {
 
 		// Listed with the person's rights, so the cache is per person.
 		person := routesapi.PrincipalOf(r)
+		if strings.TrimSpace(person) == "" {
+			refuse(w, http.StatusForbidden, errNobody)
+
+			return
+		}
+
 		key := "usage\x00" + person + "\x00" + storage
 
 		defer m.asking.enter(person)()
 
-		job := m.scans.start(m.background(), key, r.URL.Query().Get("refresh") != "", func(ctx context.Context) (any, bool) {
+		job := m.scans.start(m.background(), key, r.URL.Query().Get("refresh") != "", false, func(ctx context.Context) (any, bool) {
 			usage, err := usageOf(ctx, attendedFiles{m.files, &m.asking}, storage, person, time.Now())
 			if err != nil {
 				return err, false

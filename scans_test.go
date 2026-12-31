@@ -35,7 +35,7 @@ func TestASlowScanIsPendingAndGoesOnAfterTheRequest(t *testing.T) {
 		return "done", true
 	}
 
-	job := s.start(context.Background(), "a", false, work)
+	job := s.start(context.Background(), "a", false, false, work)
 
 	gone, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -45,7 +45,7 @@ func TestASlowScanIsPendingAndGoesOnAfterTheRequest(t *testing.T) {
 	}
 
 	// Asking again, also for a new one, joins the scan that runs.
-	if again := s.start(context.Background(), "a", true, work); again != job {
+	if again := s.start(context.Background(), "a", true, false, work); again != job {
 		t.Fatal("a second scan was started beside the running one")
 	}
 
@@ -55,11 +55,11 @@ func TestASlowScanIsPendingAndGoesOnAfterTheRequest(t *testing.T) {
 		t.Fatalf("got %v after %d runs", got, runs)
 	}
 
-	if s.start(context.Background(), "a", false, work) != job {
+	if s.start(context.Background(), "a", false, false, work) != job {
 		t.Fatal("the finished scan was not kept")
 	}
 
-	fresh := s.start(context.Background(), "a", true, work)
+	fresh := s.start(context.Background(), "a", true, false, work)
 	if fresh == job {
 		t.Fatal("fresh answered the old scan")
 	}
@@ -72,11 +72,11 @@ func TestForgettingDropsFinishedScans(t *testing.T) {
 
 	work := func(context.Context) (any, bool) { return 1, true }
 
-	job := s.start(context.Background(), "a", false, work)
+	job := s.start(context.Background(), "a", false, false, work)
 	finishedWithin(t, job)
 	s.forget()
 
-	next := s.start(context.Background(), "a", false, work)
+	next := s.start(context.Background(), "a", false, false, work)
 	if next == job {
 		t.Fatal("a forgotten scan was answered")
 	}
@@ -145,5 +145,40 @@ func TestAnUnattendedScanGivesUp(t *testing.T) {
 	_, err := attendedFiles{inner, at}.List(context.Background(), storageapi.ListParams{Principal: "p"})
 	if !errors.Is(err, errUnattended) || inner.calls != 0 {
 		t.Fatalf("err %v after %d calls", err, inner.calls)
+	}
+}
+
+func TestAPlanIsNotHeldOnceAnswered(t *testing.T) {
+	var s scans
+
+	work := func(context.Context) (any, bool) { return 1, true }
+
+	job := s.start(context.Background(), "a", false, true, work)
+	finishedWithin(t, job)
+
+	if s.start(context.Background(), "a", false, true, work) != job {
+		t.Fatal("a poll did not get the finished scan")
+	}
+
+	s.answered([]string{"a"})
+
+	next := s.start(context.Background(), "a", false, true, work)
+	if next == job {
+		t.Fatal("an answered scan was held")
+	}
+
+	finishedWithin(t, next)
+	s.wg.Wait()
+}
+
+func TestARunOfImpossibleSizeIsRefused(t *testing.T) {
+	for _, record := range []RunRecord{
+		{Rule: "a", Units: maxPlanPaths + 1},
+		{Rule: "a", Files: maxWalked + 1},
+		{Rule: "a", Freed: maxRecordFreed + 1},
+	} {
+		if record.clean() == nil {
+			t.Fatalf("accepted %+v", record)
+		}
 	}
 }

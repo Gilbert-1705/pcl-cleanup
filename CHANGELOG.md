@@ -15,7 +15,9 @@ below are the setting keys and routes as they appear in `module.yaml` and
 ### Changed
 
 - Built with Go 1.26.12 and Vite 8.3.8.
-- A finished listing is kept for five minutes per person (usage was kept for ten).
+- Storage usage is kept for five minutes per person (was ten). Plans are not held: each visit lists anew, as before.
+- The page says before a deletion that one run takes at most 3,000 per rule, and no longer calls that "only part scanned".
+- `GET /plan` and `GET /usage` refuse a request without a person (403), and `POST /runs` refuses numbers larger than one run can delete (422).
 
 ### Known issues
 

@@ -163,6 +163,9 @@ type RulePlan struct {
 	// CopyCheck says the plan deletes only files with a copy on the server.
 	CopyCheck bool `json:"copy_check,omitempty"`
 	Truncated bool `json:"truncated,omitempty"`
+	// Capped says more is due than one run deletes (maxPlanPaths). Truncated
+	// is a scan that stopped before it had read everything.
+	Capped bool `json:"capped,omitempty"`
 	// Lazy is a printer rule the overview does not scan, because reading a
 	// printer is slow and occupies it. The page asks for that rule alone.
 	Lazy bool `json:"lazy,omitempty"`
@@ -195,7 +198,7 @@ func planRule(ctx context.Context, files lister, rule Rule, principal string, no
 
 	fillPlan(&plan, units, rule, now)
 
-	plan.Truncated = plan.Truncated || w.cut
+	plan.Truncated = w.cut
 
 	return plan
 }

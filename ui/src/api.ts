@@ -53,6 +53,8 @@ export interface RulePlan {
   /** The plan only deletes files with a copy on the server. */
   copy_check?: boolean;
   truncated?: boolean;
+  /** More is due than one run deletes. */
+  capped?: boolean;
   /** A printer rule the overview does not read. Ask for it alone. */
   lazy?: boolean;
   /** Still being listed. The read functions below wait until it is not. */

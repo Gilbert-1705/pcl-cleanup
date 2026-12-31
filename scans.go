@@ -27,6 +27,10 @@ type scanJob struct {
 	// ok is false for a result that failed; it is not held as long.
 	ok bool
 	at time.Time
+	// used is when a request last asked for the scan.
+	used time.Time
+	// once marks a scan whose result is not held for later requests.
+	once bool
 }
 
 func (j *scanJob) stale() bool {
@@ -34,12 +38,15 @@ func (j *scanJob) stale() bool {
 		return false
 	}
 
-	kept := failureKept
-	if j.ok {
-		kept = scanKept
+	switch {
+	case !j.ok:
+		return time.Since(j.at) > failureKept
+	case j.once:
+		// Held only while its person keeps asking.
+		return time.Since(later(j.at, j.used)) > failureKept
 	}
 
-	return time.Since(j.at) > kept
+	return time.Since(j.at) > scanKept
 }
 
 // scans holds the running and the last finished scans. A key names the person
@@ -53,7 +60,7 @@ type scans struct {
 // start returns the scan under key, starting one when there is none, the last
 // one is too old, or fresh asks for a new one. A scan that still runs is never
 // started a second time, so asking again and again cannot pile up work.
-func (s *scans) start(ctx context.Context, key string, fresh bool, work func(context.Context) (any, bool)) *scanJob {
+func (s *scans) start(ctx context.Context, key string, fresh, once bool, work func(context.Context) (any, bool)) *scanJob {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -68,10 +75,12 @@ func (s *scans) start(ctx context.Context, key string, fresh bool, work func(con
 	}
 
 	if job, ok := s.jobs[key]; ok && (!fresh || !job.finished()) {
+		job.used = time.Now()
+
 		return job
 	}
 
-	job := &scanJob{done: make(chan struct{})}
+	job := &scanJob{done: make(chan struct{}), once: once, used: time.Now()}
 	s.jobs[key] = job
 
 	s.wg.Add(1)
@@ -101,6 +110,25 @@ func (j *scanJob) wait(until context.Context) (any, bool) {
 	}
 
 	return j.value, j.value != nil
+}
+
+// answered drops the scans of an answer that left nothing pending, so the
+// next request lists anew and is checked by the server again.
+func (s *scans) answered(keys []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, key := range keys {
+		delete(s.jobs, key)
+	}
+}
+
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+
+	return b
 }
 
 // forget drops every scan, as what they listed may be gone.
