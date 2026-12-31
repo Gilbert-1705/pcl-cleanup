@@ -14,6 +14,7 @@ below are the setting keys and routes as they appear in `module.yaml` and
 ### Changed
 
 - The module requests the permissions `observe` and `operate`. Approving the update grants `observe` on the printers of the organization, also while `printer_auto` is off. `operate` is not granted by the install; an operator grants it for each printer the automatic run may clean.
+- **Check before updating:** if `printer_auto` is already on and the operator role is already granted, the active printer rules start deleting with this update, unless `printer_auto_dry_run` is on (the default). Look at the rules, or turn the dry run on first.
 
 ## 0.5.3 - 2026-12-31
 
